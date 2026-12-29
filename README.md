@@ -19,6 +19,13 @@ StudyDesk is a simple web app for tracking college assignments and tasks. Add wh
 - Nearest deadline first, grouped into Overdue, Today, Next 7 days and Later
 - Edit tasks, and undo a delete
 - Save a backup file and restore it on any device
+- Subjects with their own colours, and a filter for each one
+- Search across tasks, subjects, steps and notes
+- Steps with a progress bar, for bigger projects
+- Tasks that repeat every day, week, two weeks or month
+- Week and month calendar
+- Notes and clickable links on each task
+- Light and dark mode
 
 ## Getting Started
 

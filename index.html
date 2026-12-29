@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>StudyDesk — College Work Tracker</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script>
+  // Set the theme before anything is drawn, so dark mode does not flash white.
+  document.documentElement.dataset.theme = localStorage.getItem('studydesk_theme') || 'auto';
+</script>
 <style>
   :root {
     --ink: #1a1a2e;
@@ -16,6 +20,38 @@
     --line: #d6cfbf;
     --card: #faf7f2;
     --done: #2ecc71;
+    --bar: #1a1a2e;       /* header and messages: dark in both themes */
+    --bar-text: #f5f0e8;
+    --field: #f5f0e8;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --ink: #ece7db;
+    --paper: #14141f;
+    --cream: #1c1c2a;
+    --accent: #ff8a7a;
+    --gold: #e6b93c;
+    --muted: #a8a194;
+    --line: #34344a;
+    --card: #1e1e2d;
+    --bar: #0d0d16;
+    --field: #171724;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="auto"] {
+      --ink: #ece7db;
+      --paper: #14141f;
+      --cream: #1c1c2a;
+      --accent: #ff8a7a;
+      --gold: #e6b93c;
+      --muted: #a8a194;
+      --line: #34344a;
+      --card: #1e1e2d;
+      --bar: #0d0d16;
+      --field: #171724;
+      color-scheme: dark;
+    }
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -30,8 +66,8 @@
   }
 
   header {
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--bar);
+    color: var(--bar-text);
     padding: 2.5rem 2rem 2rem;
     position: relative;
     overflow: hidden;
@@ -83,6 +119,8 @@
     margin: 0 auto;
     padding: 2rem 1.5rem 4rem;
   }
+  main.wide { max-width: 1000px; }
+  main.wide .add-card { max-width: 652px; margin-left: auto; margin-right: auto; }
 
   .add-card {
     background: var(--card);
@@ -125,9 +163,9 @@
     display: block;
   }
 
-  textarea, input[type="text"], input[type="date"], input[type="time"], select {
+  textarea, input[type="text"], input[type="date"], input[type="time"], input[type="search"], select {
     width: 100%;
-    background: var(--paper);
+    background: var(--field);
     border: 1.5px solid var(--line);
     border-radius: 8px;
     padding: 0.75rem 1rem;
@@ -244,8 +282,8 @@
     gap: 1rem;
     align-items: flex-start;
     transition: box-shadow 0.2s, transform 0.15s;
-    animation: slideIn 0.3s ease both;
   }
+  .task-card.fresh { animation: slideIn 0.3s ease both; }
   @keyframes slideIn {
     from { opacity: 0; transform: translateY(12px); }
     to   { opacity: 1; transform: translateY(0); }
@@ -273,7 +311,7 @@
   }
   .task-subject {
     font-size: 0.76rem;
-    color: var(--accent);
+    color: var(--muted);
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -316,8 +354,9 @@
     position: fixed;
     bottom: 2rem; left: 50%;
     transform: translateX(-50%) translateY(80px);
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--bar);
+    color: var(--bar-text);
+    border: 1px solid var(--line);
     padding: 0.7rem 1.4rem;
     border-radius: 9px;
     font-size: 0.85rem;
@@ -335,7 +374,7 @@
   .toast button {
     background: none;
     border: none;
-    color: var(--gold);
+    color: #e6b93c;
     font: inherit;
     font-weight: 700;
     cursor: pointer;
@@ -379,6 +418,119 @@
   .tools p { width: 100%; font-size: 0.8rem; color: var(--muted); background: var(--paper); }
   .tools .tab { background: var(--card); }
   .tools .tab:hover { border-color: var(--ink); color: var(--ink); }
+  .tools label { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 0.4rem; }
+  .tools select { width: auto; padding: 0.35rem 0.6rem; font-size: 0.78rem; }
+
+  /* Subjects */
+  .subject-row { display: flex; gap: 0.6rem; }
+  .subject-row input[type="color"] {
+    width: 52px;
+    flex-shrink: 0;
+    height: auto;
+    padding: 4px;
+    background: var(--field);
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .swatch { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 3px; margin-right: 0.35em; }
+  .chip { background: var(--card); }
+  .chip.unused { border-style: dashed; }
+
+  /* More options in the form */
+  details.more { border: 1.5px solid var(--line); border-radius: 8px; padding: 0.7rem 1rem; }
+  details.more summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+  details.more[open] summary { margin-bottom: 0.9rem; }
+  details.more > div + div { margin-top: 0.9rem; }
+
+  /* Search and view buttons */
+  .find-row { display: flex; gap: 0.6rem; margin-bottom: 0.9rem; flex-wrap: wrap; }
+  .find-row input { flex: 1; min-width: 180px; padding: 0.55rem 0.9rem; }
+  .views { display: flex; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .views button {
+    border: none;
+    background: none;
+    padding: 0.5rem 0.9rem;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .views button.active { background: var(--ink); color: var(--paper); }
+
+  /* Steps and notes on a task */
+  .steps { margin-top: 0.7rem; }
+  .steps label { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.87rem; padding: 0.15rem 0; cursor: pointer; word-break: break-word; }
+  .steps input { margin-top: 0.2rem; accent-color: var(--done); }
+  .steps .ticked { text-decoration: line-through; color: var(--muted); }
+  .progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 0.4rem 0; }
+  .progress div { height: 100%; background: var(--done); }
+  .steps small { color: var(--muted); font-size: 0.75rem; }
+  .notes {
+    margin-top: 0.7rem;
+    padding: 0.6rem 0.8rem;
+    background: var(--field);
+    border-radius: 7px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .notes a { color: var(--accent); }
+
+  /* Calendar */
+  .cal-head { display: flex; align-items: center; gap: 0.5rem; }
+  .cal-head h3 { flex: 1; font-family: 'Playfair Display', serif; font-size: 1.1rem; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .cal .name { text-align: center; font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; background: var(--paper); }
+  .day {
+    min-height: 92px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    padding: 5px;
+    text-align: left;
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: 7px;
+    font: inherit;
+    color: var(--ink);
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .cal.week .day { min-height: 220px; }
+  .day:hover, .day.picked { border-color: var(--ink); }
+  .day.other { opacity: 0.5; }
+  .day .num { font-size: 0.78rem; font-weight: 600; }
+  .day.today .num { background: var(--accent); color: var(--card); border-radius: 20px; padding: 0 0.45rem; align-self: flex-start; }
+  .day .item {
+    font-size: 0.7rem;
+    line-height: 1.35;
+    padding: 1px 4px;
+    border-left: 3px solid;
+    background: var(--field);
+    border-radius: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cal.week .day .item { white-space: normal; overflow-wrap: anywhere; }
+  .day .item.ticked { text-decoration: line-through; opacity: 0.6; }
+  .day .item.late { color: var(--accent); font-weight: 600; }
+  .day .extra { font-size: 0.68rem; color: var(--muted); }
+  @media (max-width: 600px) {
+    .day { min-height: 62px; padding: 3px; }
+    .cal:not(.week) .item { font-size: 0; height: 6px; padding: 0; border-left-width: 100px; }
+    .cal.week { grid-template-columns: 1fr; }
+    .cal.week .name { display: none; }
+    .cal.week .day { min-height: 48px; }
+  }
+  .weekday { display: none; }
+  @media (max-width: 600px) { .cal.week .weekday { display: inline; } }
+
+  button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -402,7 +554,11 @@
       </div>
       <div>
         <span class="field-label">Subject / Course</span>
-        <input type="text" id="taskSubject" placeholder="e.g. Mathematics, History, Physics…">
+        <div class="subject-row">
+          <input type="text" id="taskSubject" list="subjectList" autocomplete="off" oninput="showSubjectColor()" placeholder="Pick one, or type a new one">
+          <input type="color" id="subjectColor" title="Colour for this subject" aria-label="Colour for this subject">
+        </div>
+        <datalist id="subjectList"></datalist>
       </div>
       <div class="row-2">
         <div>
@@ -422,6 +578,27 @@
           <button class="priority-btn high" data-p="high">High</button>
         </div>
       </div>
+      <details class="more" id="moreOptions">
+        <summary>Repeat, steps and notes</summary>
+        <div>
+          <label class="field-label" for="taskRepeat">Repeat</label>
+          <select id="taskRepeat">
+            <option value="">Does not repeat</option>
+            <option value="day">Every day</option>
+            <option value="week">Every week</option>
+            <option value="fortnight">Every 2 weeks</option>
+            <option value="month">Every month</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="taskSteps">Steps, one on each line</label>
+          <textarea id="taskSteps" placeholder="Collect readings&#10;Draw the graph&#10;Write the conclusion"></textarea>
+        </div>
+        <div>
+          <label class="field-label" for="taskNotes">Notes and links</label>
+          <textarea id="taskNotes" placeholder="Anything useful. Web addresses starting with https:// become links."></textarea>
+        </div>
+      </details>
     </div>
     <button class="add-btn" id="saveBtn" onclick="saveTask()">＋ Add to Desk</button>
     <button class="cancel-btn" id="cancelBtn" onclick="resetForm()" hidden>Cancel editing</button>
@@ -432,13 +609,24 @@
     <span class="count-badge" id="taskCount">0</span>
   </div>
 
-  <div class="filter-tabs">
+  <div class="find-row">
+    <input type="search" id="search" placeholder="Search tasks, subjects, steps and notes" aria-label="Search tasks" oninput="render()">
+    <div class="views">
+      <button class="active" data-view="list" onclick="setView('list')">List</button>
+      <button data-view="week" onclick="setView('week')">Week</button>
+      <button data-view="month" onclick="setView('month')">Month</button>
+    </div>
+  </div>
+
+  <div class="filter-tabs" id="statusTabs">
     <button class="tab active" data-filter="all" onclick="setFilter('all',this)">All</button>
     <button class="tab" data-filter="pending" onclick="setFilter('pending',this)">Pending</button>
     <button class="tab" data-filter="done" onclick="setFilter('done',this)">Done</button>
     <button class="tab" data-filter="high" onclick="setFilter('high',this)">🔴 High</button>
     <button class="tab" data-filter="overdue" onclick="setFilter('overdue',this)">⚠ Overdue</button>
   </div>
+
+  <div class="filter-tabs" id="subjectChips"></div>
 
   <div class="task-list" id="taskList"></div>
 
@@ -447,6 +635,14 @@
     <button class="tab" onclick="exportTasks()">⬇ Save a backup</button>
     <button class="tab" onclick="document.getElementById('importFile').click()">⬆ Restore a backup</button>
     <input type="file" id="importFile" accept=".json,application/json" onchange="importTasks(this)" hidden>
+    <label>Theme
+      <select id="theme" onchange="setTheme(this.value)">
+        <option value="auto">Same as my device</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+    <label id="startupRow" hidden><input type="checkbox" id="startup" onchange="setStartup(this.checked)"> Open StudyDesk when I log in, so I don't miss reminders</label>
     <p id="remindInfo"></p>
   </div>
 </main>
@@ -454,16 +650,24 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-  const KEY = 'studydesk_tasks';
+  const KEY = 'studydesk_tasks', SUBJECTS_KEY = 'studydesk_subjects', THEME_KEY = 'studydesk_theme';
+  const COLORS = ['#c0392b', '#2980b9', '#27ae60', '#d4a017', '#8e44ad', '#e67e22', '#16a085', '#d6478f', '#5d6dc0', '#7f8c3a'];
+  const REPEATS = { day: 'Every day', week: 'Every week', fortnight: 'Every 2 weeks', month: 'Every month' };
   const HOUR = 60 * 60 * 1000, DAY = 24 * HOUR;
   const desktop = window.studydeskApp; // only there in the desktop app
 
   let tasks = load();
+  let subjects = loadSubjects(); // [{ name, color }]
   let selectedPriority = 'mid';
   let currentFilter = 'all';
   let editingId = null;
   let defaultDate = '';
   let lastHtml = '';
+  let currentSubject = '';       // empty means every subject
+  let view = 'list';             // list, week or month
+  let calendarDay = new Date();  // the week or month on screen contains this day
+  let pickedDay = '';
+  let freshId = null;            // the task that was just added
 
   const $ = id => document.getElementById(id);
 
@@ -480,7 +684,70 @@
   }
 
   // Another tab changed the tasks: show them here too.
-  window.addEventListener('storage', e => { if (e.key === KEY) { tasks = load(); render(); } });
+  window.addEventListener('storage', e => {
+    if (e.key === KEY || e.key === SUBJECTS_KEY) { tasks = load(); subjects = loadSubjects(); render(); }
+  });
+
+  function newId() {
+    let id = Date.now();
+    while (tasks.some(t => t.id === id)) id++;
+    return id;
+  }
+
+  // --- Subjects ---
+  function cleanSubjects(list) {
+    return (Array.isArray(list) ? list : []).filter(s => s && typeof s.name === 'string' && s.name.trim() && /^#[0-9a-f]{6}$/i.test(s.color))
+      .map(s => ({ name: s.name, color: s.color }));
+  }
+
+  function loadSubjects() {
+    try { return cleanSubjects(JSON.parse(localStorage.getItem(SUBJECTS_KEY) || '[]')); } catch { return []; }
+  }
+
+  const sameSubject = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  const findSubject = name => subjects.find(s => sameSubject(s.name, name));
+  const colorOf = name => findSubject(name)?.color || '#7a7060';
+  const nextColor = () => COLORS.find(c => !subjects.some(s => s.color === c)) || COLORS[subjects.length % COLORS.length];
+
+  // Remembers every subject in use, including those from tasks made in older versions.
+  function rememberSubjects() {
+    const before = subjects.length;
+    for (const t of tasks) if (String(t.subject || '').trim() && !findSubject(t.subject)) subjects.push({ name: String(t.subject).trim(), color: nextColor() });
+    if (subjects.length !== before) saveSubjects();
+  }
+
+  function saveSubjects() {
+    localStorage.setItem(SUBJECTS_KEY, JSON.stringify(subjects));
+  }
+
+  function showSubjectColor() {
+    const s = findSubject($('taskSubject').value);
+    $('subjectColor').value = s ? s.color : nextColor();
+  }
+
+  function pickSubject(name) {
+    currentSubject = sameSubject(currentSubject, name) ? '' : name;
+    render();
+  }
+
+  function forgetSubject(name) {
+    subjects = subjects.filter(s => !sameSubject(s.name, name));
+    if (sameSubject(currentSubject, name)) currentSubject = '';
+    saveSubjects(); render();
+  }
+
+  function renderSubjects() {
+    $('subjectList').innerHTML = subjects.map(s => `<option value="${escapeHtml(s.name)}"></option>`).join('');
+    const html = subjects.map(s => {
+      const used = tasks.some(t => sameSubject(t.subject, s.name));
+      const on = sameSubject(currentSubject, s.name);
+      const name = escapeHtml(s.name), dot = `<span class="swatch" style="background:${s.color}"></span>`;
+      return used
+        ? `<button class="tab chip ${on ? 'active' : ''}" aria-pressed="${on}" data-name="${name}" onclick="pickSubject(this.dataset.name)">${dot}${name}</button>`
+        : `<button class="tab chip unused" title="No tasks use this subject. Click to remove it." data-name="${name}" onclick="forgetSubject(this.dataset.name)">${dot}${name} ✕</button>`;
+    }).join('');
+    if ($('subjectChips').dataset.html !== html) { $('subjectChips').innerHTML = html; $('subjectChips').dataset.html = html; }
+  }
 
   // --- Dates ---
   function localDate(d = new Date()) {
@@ -530,6 +797,11 @@
     $('taskSubject').value = '';
     $('taskDate').value = defaultDate;
     $('taskTime').value = '23:59';
+    $('taskRepeat').value = '';
+    $('taskSteps').value = '';
+    $('taskNotes').value = '';
+    $('moreOptions').open = false;
+    showSubjectColor();
     setPriority('mid');
     $('formTitle').textContent = 'Add New Task';
     $('saveBtn').textContent = '＋ Add to Desk';
@@ -544,6 +816,11 @@
     $('taskSubject').value = t.subject;
     $('taskDate').value = t.date;
     $('taskTime').value = t.time || '';
+    $('taskRepeat').value = t.repeat || '';
+    $('taskSteps').value = (t.steps || []).map(s => s.text).join('\n');
+    $('taskNotes').value = t.notes || '';
+    $('moreOptions').open = !!(t.repeat || t.steps?.length || t.notes);
+    showSubjectColor();
     setPriority(t.priority);
     $('formTitle').textContent = 'Edit Task';
     $('saveBtn').textContent = '✓ Save Changes';
@@ -554,7 +831,7 @@
 
   function saveTask() {
     const desc    = $('taskDesc').value.trim();
-    const subject = $('taskSubject').value.trim();
+    let subject   = $('taskSubject').value.trim();
     const date    = $('taskDate').value;
     const time    = $('taskTime').value;
 
@@ -562,24 +839,90 @@
     if (!subject) { toast('📚 Add a subject name!'); return; }
     if (!date)    { toast('📅 Pick a due date!'); return; }
 
+    const known = findSubject(subject);
+    if (known) { subject = known.name; known.color = $('subjectColor').value; }
+    else subjects.push({ name: subject, color: $('subjectColor').value });
+    saveSubjects();
+
     const old = tasks.find(t => t.id === editingId);
-    const task = old || { id: Date.now(), done: false };
+    const task = old || { id: newId(), done: false };
+
+    // A step that is still in the list keeps its tick.
+    const ticked = (task.steps || []).filter(s => s.done).map(s => s.text);
+    const steps = $('taskSteps').value.split('\n').map(s => s.trim()).filter(Boolean).map(text => {
+      const i = ticked.indexOf(text);
+      if (i >= 0) ticked.splice(i, 1);
+      return { text, done: i >= 0 };
+    });
+    const repeat = $('taskRepeat').value;
+    // Remembers the 31st, so a monthly task goes back to it after a shorter month.
+    if (repeat === 'month' && (task.date !== date || !task.monthDay)) task.monthDay = Number(date.slice(8));
+    if (repeat !== 'month') delete task.monthDay;
     const moved = task.date !== date || task.time !== time;
-    Object.assign(task, { desc, subject, date, time, priority: selectedPriority, updated: Date.now() });
-    if (moved) {
-      // Skip reminders whose moment has already gone, so saving a task never sets one off.
-      const left = dueAt(task) - Date.now();
-      task.reminded = { day: left <= DAY, hour: left <= HOUR };
-    }
-    if (!old) tasks.push(task);
+    Object.assign(task, { desc, subject, date, time, repeat, steps, notes: $('taskNotes').value.trim(), priority: selectedPriority, updated: Date.now() });
+    if (moved) task.reminded = remindersGone(task);
+    if (!old) { tasks.push(task); freshId = task.id; }
     save(); resetForm(); render();
     toast(old ? '✅ Changes saved!' : '✅ Task added to your desk!');
+  }
+
+  // Reminders whose moment has already passed, so saving a task never sets one off.
+  function remindersGone(task) {
+    const left = dueAt(task) - Date.now();
+    return { day: left <= DAY, hour: left <= HOUR };
+  }
+
+  // --- Repeating tasks ---
+  // The next date that is still to come, so catching up late does not leave a pile of old copies.
+  function nextDate(task) {
+    let [y, m, d] = task.date.split('-').map(Number);
+    let date;
+    do {
+      if (task.repeat === 'month') {
+        m++;
+        const last = new Date(y, m, 0).getDate();
+        date = localDate(new Date(y, m - 1, Math.min(task.monthDay || d, last)));
+      } else {
+        d += { day: 1, week: 7, fortnight: 14 }[task.repeat];
+        date = localDate(new Date(y, m - 1, d));
+      }
+    } while (dueAt({ date, time: task.time }) <= new Date());
+    return date;
   }
 
   // --- Task buttons ---
   function toggleDone(id) {
     const t = tasks.find(t => t.id === id);
-    if (t) { t.done = !t.done; t.updated = Date.now(); save(); render(); }
+    if (!t) return;
+    t.done = !t.done;
+    t.updated = Date.now();
+    if (t.done && REPEATS[t.repeat]) {
+      const { next: _, ...copy } = t;
+      const next = { ...copy, id: newId(), done: false, date: nextDate(t), steps: (t.steps || []).map(s => ({ text: s.text, done: false })) };
+      next.reminded = remindersGone(next);
+      tasks.push(next);
+      t.next = { id: next.id, updated: next.updated, repeat: t.repeat };
+      t.repeat = '';
+      toast(`✅ Done! The next one is due ${showDate(next)}.`);
+    } else if (!t.done && t.next) {
+      // Ticked by mistake: take the next copy away again, unless it has been changed since.
+      const next = tasks.find(x => x.id === t.next.id);
+      if (next && !next.done && next.updated === t.next.updated) {
+        tasks = tasks.filter(x => x !== next);
+        if (editingId === next.id) resetForm();
+        t.repeat = t.next.repeat;
+      }
+      delete t.next;
+    }
+    save(); render();
+  }
+
+  function toggleStep(id, i) {
+    const t = tasks.find(t => t.id === id);
+    if (!t?.steps?.[i]) return;
+    t.steps[i].done = !t.steps[i].done;
+    t.updated = Date.now();
+    save(); render();
   }
 
   function deleteTask(id) {
@@ -597,7 +940,7 @@
   // --- The list ---
   function setFilter(f, el) {
     currentFilter = f;
-    document.querySelectorAll('.filter-tabs .tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('#statusTabs .tab').forEach(t => t.classList.remove('active'));
     el.classList.add('active');
     render();
   }
@@ -614,21 +957,47 @@
     return task.date <= localDate(week) ? 'Next 7 days' : 'Later';
   }
 
+  function showDate(task) {
+    return dueAt(task).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  // Makes web addresses clickable and keeps everything else as plain text.
+  function linkify(text) {
+    return String(text).split(/(https?:\/\/[^\s<>"']+)/i).map((part, i) => {
+      if (i % 2 === 0) return escapeHtml(part);
+      const end = part.match(/[.,;:!?)\]]*$/)[0];
+      const url = escapeHtml(part.slice(0, part.length - end.length));
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${escapeHtml(end)}`;
+    }).join('');
+  }
+
+  function stepsHtml(task, id) {
+    const steps = task.steps || [];
+    if (!steps.length) return '';
+    const done = steps.filter(s => s.done).length;
+    return `<div class="steps">
+              <small>${done} of ${steps.length} steps done</small>
+              <div class="progress"><div style="width:${Math.round(done / steps.length * 100)}%"></div></div>
+              ${steps.map((s, i) => `<label><input type="checkbox" id="step-${id}-${i}" ${s.done ? 'checked' : ''} onchange="toggleStep(${id},${i})"><span class="${s.done ? 'ticked' : ''}">${escapeHtml(s.text)}</span></label>`).join('')}
+            </div>`;
+  }
+
   function card(task) {
     const overdue = isOverdue(task);
-    const dueStr = dueAt(task).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-                 + (task.time ? ` at ${formatTime(task.time)}` : '');
+    const dueStr = showDate(task) + (task.time ? ` at ${formatTime(task.time)}` : '');
     const priority = ['low', 'mid', 'high'].includes(task.priority) ? task.priority : 'mid';
     const id = Number(task.id);
     return `
-        <div class="task-card ${task.done ? 'done' : ''}">
+        <div class="task-card ${task.done ? 'done' : ''} ${id === freshId ? 'fresh' : ''}">
           <span class="priority-dot dot-${priority}"></span>
           <div class="task-body">
-            <div class="task-subject">${escapeHtml(task.subject)}</div>
+            <div class="task-subject"><span class="swatch" style="background:${colorOf(task.subject)}"></span>${escapeHtml(task.subject)}</div>
             <div class="task-title">${escapeHtml(task.desc)}</div>
             <div class="task-due ${overdue ? 'due-overdue' : ''}">
-              ${overdue ? '⚠' : '📅'} ${escapeHtml(dueStr)}${overdue ? ' · OVERDUE' : ''}
+              ${overdue ? '⚠' : '📅'} ${escapeHtml(dueStr)}${overdue ? ' · OVERDUE' : ''}${REPEATS[task.repeat] ? ` · 🔁 ${REPEATS[task.repeat]}` : ''}
             </div>
+            ${stepsHtml(task, id)}
+            ${task.notes ? `<div class="notes">${linkify(task.notes)}</div>` : ''}
           </div>
           <div class="task-actions">
             <button class="icon-btn done-btn" title="${task.done ? 'Mark as not done' : 'Mark as done'}" onclick="toggleDone(${id})">${task.done ? '↩' : '✓'}</button>
@@ -638,7 +1007,81 @@
         </div>`;
   }
 
+  function matches(task) {
+    if (currentSubject && !sameSubject(task.subject, currentSubject)) return false;
+    const text = [task.desc, task.subject, task.notes || '', ...(task.steps || []).map(s => s.text)].join('\n').toLowerCase();
+    return $('search').value.toLowerCase().split(/\s+/).every(word => text.includes(word));
+  }
+
+  // --- Calendar ---
+  function setView(v) {
+    view = v;
+    calendarDay = new Date();
+    pickedDay = v === 'list' ? '' : localDate();
+    document.querySelectorAll('.views button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+    document.querySelector('main').classList.toggle('wide', v !== 'list');
+    render();
+  }
+
+  function moveCalendar(by) {
+    const c = calendarDay;
+    calendarDay = by === 0 ? new Date() : view === 'week' ? new Date(c.getFullYear(), c.getMonth(), c.getDate() + 7 * by) : new Date(c.getFullYear(), c.getMonth() + by, 1);
+    pickedDay = by === 0 ? localDate() : '';
+    render();
+  }
+
+  function pickDay(day) {
+    pickedDay = day;
+    render();
+  }
+
+  function addOn(day) {
+    resetForm();
+    $('taskDate').value = day;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    $('taskDesc').focus({ preventScroll: true });
+  }
+
+  function calendarHtml(items) {
+    const c = calendarDay, y = c.getFullYear(), m = c.getMonth();
+    const first = view === 'week' ? new Date(y, m, c.getDate()) : new Date(y, m, 1);
+    const start = new Date(first.getFullYear(), first.getMonth(), first.getDate() - (first.getDay() + 6) % 7); // back to Monday
+    const count = view === 'week' ? 7 : Math.ceil(((new Date(y, m, 1).getDay() + 6) % 7 + new Date(y, m + 1, 0).getDate()) / 7) * 7;
+    const days = Array.from({ length: count }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+    const short = d => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    const title = view === 'week' ? `${short(days[0])} – ${short(days[6])} ${days[6].getFullYear()}` : c.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    const room = view === 'week' ? Infinity : 3;
+
+    const cells = days.map(d => {
+      const day = localDate(d), here = items.filter(t => t.date === day);
+      const classes = ['day', view === 'month' && d.getMonth() !== m && 'other', day === localDate() && 'today', day === pickedDay && 'picked'].filter(Boolean).join(' ');
+      const label = `${d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}, ${here.length} ${here.length === 1 ? 'task' : 'tasks'}`;
+      return `<button class="${classes}" id="day-${day}" aria-label="${label}" onclick="pickDay('${day}')">
+          <span class="num">${d.getDate()}<span class="weekday"> ${d.toLocaleDateString('en-IN', { weekday: 'long' })}</span></span>
+          ${here.slice(0, room).map(t => `<span class="item ${t.done ? 'ticked' : isOverdue(t) ? 'late' : ''}" style="border-color:${colorOf(t.subject)}">${escapeHtml(t.desc)}</span>`).join('')}
+          ${here.length > room ? `<span class="extra">+${here.length - room} more</span>` : ''}
+        </button>`;
+    }).join('');
+
+    let html = `<div class="cal-head">
+        <h3>${title}</h3>
+        <button class="tab" aria-label="Earlier" onclick="moveCalendar(-1)">←</button>
+        <button class="tab" onclick="moveCalendar(0)">Today</button>
+        <button class="tab" aria-label="Later" onclick="moveCalendar(1)">→</button>
+      </div>
+      <div class="cal ${view}">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(n => `<div class="name">${n}</div>`).join('')}${cells}</div>`;
+    if (pickedDay) {
+      const here = items.filter(t => t.date === pickedDay);
+      html += `<div class="group-title">${showDate({ date: pickedDay })}</div>${here.map(card).join('') || '<p class="task-due">Nothing due on this day.</p>'}
+        <div><button class="tab" onclick="addOn('${pickedDay}')">＋ Add a task for this day</button></div>`;
+    }
+    return html;
+  }
+
   function render() {
+    rememberSubjects();
+    if (currentSubject && !tasks.some(t => sameSubject(t.subject, currentSubject))) currentSubject = '';
+    renderSubjects();
     const wanted = {
       all: () => true,
       pending: t => !t.done,
@@ -647,18 +1090,26 @@
       overdue: isOverdue,
     }[currentFilter];
     // Nearest deadline first; finished work goes last, newest first.
-    const sorted = tasks.filter(wanted).sort((a, b) => a.done - b.done || (a.done ? dueAt(b) - dueAt(a) : dueAt(a) - dueAt(b)));
+    const sorted = tasks.filter(t => wanted(t) && matches(t)).sort((a, b) => a.done - b.done || (a.done ? dueAt(b) - dueAt(a) : dueAt(a) - dueAt(b)));
 
     $('taskCount').textContent = tasks.filter(t => !t.done).length;
 
     let html = '', group = '';
-    for (const task of sorted) {
+    if (view !== 'list') html = calendarHtml(sorted);
+    else for (const task of sorted) {
       const g = groupOf(task);
       if (g !== group) { group = g; html += `<div class="group-title ${g === 'Overdue' ? 'overdue' : ''}">${g}</div>`; }
       html += card(task);
     }
+    if (!html && tasks.length && ($('search').value.trim() || currentSubject)) html = '<div class="empty-state"><div class="emoji">🔍</div><p>No tasks match your search or subject.</p></div>';
     if (!html) html = `<div class="empty-state"><div class="emoji">${currentFilter === 'done' ? '🎉' : '📭'}</div><p>${currentFilter === 'done' ? 'Nothing done yet — get to it!' : 'No tasks here. Add something above!'}</p></div>`;
-    if (html !== lastHtml) { $('taskList').innerHTML = html; lastHtml = html; }
+    if (html !== lastHtml) {
+      const focused = document.activeElement?.id; // keeps the keyboard in place when the list is redrawn
+      $('taskList').innerHTML = html;
+      lastHtml = html;
+      if (focused && document.activeElement?.id !== focused) $(focused)?.focus({ preventScroll: true });
+    }
+    freshId = null;
   }
 
   // --- Reminders: a day before and an hour before each deadline ---
@@ -717,7 +1168,7 @@
   // --- Backup ---
   function exportTasks() {
     if (!tasks.length) { toast('📭 There are no tasks to back up yet.'); return; }
-    const data = JSON.stringify({ app: 'studydesk', version: 1, tasks }, null, 2);
+    const data = JSON.stringify({ app: 'studydesk', version: 2, tasks, subjects }, null, 2);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
     a.download = `studydesk-backup-${localDate()}.json`;
@@ -728,7 +1179,13 @@
   function cleanTask(t) {
     if (!t || !Number.isSafeInteger(t.id) || typeof t.desc !== 'string' || typeof t.subject !== 'string') return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(t.date) || (t.time && !/^\d{2}:\d{2}$/.test(t.time)) || isNaN(dueAt(t))) return null;
+    const next = t.next && Number.isSafeInteger(t.next.id) && REPEATS[t.next.repeat] ? { id: t.next.id, updated: Number(t.next.updated) || 0, repeat: t.next.repeat } : undefined;
     return {
+      notes: typeof t.notes === 'string' ? t.notes : '',
+      steps: (Array.isArray(t.steps) ? t.steps : []).filter(s => s && typeof s.text === 'string').map(s => ({ text: s.text, done: s.done === true })),
+      repeat: Object.hasOwn(REPEATS, t.repeat || '') ? t.repeat : '',
+      ...(t.monthDay >= 1 && t.monthDay <= 31 && { monthDay: Math.floor(t.monthDay) }),
+      ...(next && { next }),
       id: t.id, desc: t.desc, subject: t.subject, date: t.date, time: t.time || '',
       priority: ['low', 'mid', 'high'].includes(t.priority) ? t.priority : 'mid',
       done: t.done === true, updated: Number(t.updated) || 0,
@@ -740,10 +1197,13 @@
   async function importTasks(input) {
     const file = input.files[0];
     if (!file) return;
-    let found;
-    try { found = JSON.parse(await file.text()).tasks; } catch { /* handled below */ }
+    let found, colors;
+    try { ({ tasks: found, subjects: colors } = JSON.parse(await file.text())); } catch { /* handled below */ }
     input.value = '';
     if (!Array.isArray(found)) { toast('⚠ That is not a StudyDesk backup.'); return; }
+
+    for (const s of cleanSubjects(colors)) if (!findSubject(s.name)) subjects.push(s);
+    saveSubjects();
 
     let added = 0, updated = 0, skipped = 0;
     for (const raw of found) {
@@ -757,6 +1217,21 @@
     toast(`✅ Restored: ${added} added, ${updated} updated${skipped ? `, ${skipped} unreadable` : ''}.`);
   }
 
+  // --- Settings ---
+  function setTheme(theme) {
+    localStorage.setItem(THEME_KEY, theme);
+    document.documentElement.dataset.theme = theme;
+  }
+
+  function showStartup(on) {
+    $('startupRow').hidden = on === null;
+    $('startup').checked = on === true;
+  }
+
+  async function setStartup(on) {
+    showStartup(await desktop.setStartup(on));
+  }
+
   // --- Start, then keep the list and reminders up to date ---
   function tick() {
     checkReminders();
@@ -767,6 +1242,8 @@
     }
   }
 
+  $('theme').value = document.documentElement.dataset.theme;
+  if (desktop) desktop.getStartup().then(showStartup);
   resetForm();
   showReminderState();
   tick();

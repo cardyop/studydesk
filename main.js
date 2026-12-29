@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage } = require('electron')
+const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, shell } = require('electron')
 const path = require('path')
 
 let win = null
@@ -21,6 +21,13 @@ function createWindow() {
     backgroundColor: '#f5f0e8',
   })
   win.loadFile(path.join(__dirname, 'index.html'))
+
+  // Links in notes open in the normal browser, never inside StudyDesk.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', event => event.preventDefault())
 
   // Closing the window keeps StudyDesk in the tray, so reminders still arrive.
   win.on('close', event => {
@@ -58,6 +65,15 @@ ipcMain.on('remind', (event, title, body) => {
   note.show()
 })
 
+// Opening at login is the student's choice, changed from the settings on the page.
+const canStartAtLogin = process.platform === 'win32' || process.platform === 'darwin'
+const startsAtLogin = () => canStartAtLogin ? app.getLoginItemSettings().openAtLogin : null
+ipcMain.handle('get-startup', startsAtLogin)
+ipcMain.handle('set-startup', (event, on) => {
+  if (canStartAtLogin) app.setLoginItemSettings({ openAtLogin: on === true })
+  return startsAtLogin()
+})
+
 // Opening StudyDesk again brings back the copy that is already running.
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -69,6 +85,5 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     createWindow()
     createTray()
-    app.setLoginItemSettings({ openAtLogin: true })
   })
 }
