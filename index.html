@@ -326,9 +326,60 @@
     transition: all 0.3s;
     pointer-events: none;
     z-index: 999;
-    white-space: nowrap;
+    max-width: calc(100vw - 2rem);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
   }
-  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+  .toast button {
+    background: none;
+    border: none;
+    color: var(--gold);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
+  .group-title {
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    margin-top: 0.7rem;
+  }
+  .group-title:first-child { margin-top: 0; }
+  .group-title.overdue { color: var(--accent); }
+
+  .cancel-btn {
+    width: 100%;
+    margin-top: 0.6rem;
+    padding: 0.6rem;
+    background: transparent;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .cancel-btn:hover { border-color: var(--ink); color: var(--ink); }
+
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 2rem;
+    padding-top: 1.2rem;
+    border-top: 1.5px solid var(--line);
+  }
+  .tools p { width: 100%; font-size: 0.8rem; color: var(--muted); background: var(--paper); }
+  .tools .tab { background: var(--card); }
+  .tools .tab:hover { border-color: var(--ink); color: var(--ink); }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -343,7 +394,7 @@
 
 <main>
   <div class="add-card">
-    <h2>Add New Task</h2>
+    <h2 id="formTitle">Add New Task</h2>
     <div class="field-group">
       <div>
         <span class="field-label">What's the work?</span>
@@ -372,7 +423,8 @@
         </div>
       </div>
     </div>
-    <button class="add-btn" onclick="addTask()">＋ Add to Desk</button>
+    <button class="add-btn" id="saveBtn" onclick="saveTask()">＋ Add to Desk</button>
+    <button class="cancel-btn" id="cancelBtn" onclick="resetForm()" hidden>Cancel editing</button>
   </div>
 
   <div class="section-header">
@@ -389,130 +441,336 @@
   </div>
 
   <div class="task-list" id="taskList"></div>
+
+  <div class="tools">
+    <button class="tab" id="remindBtn" onclick="enableReminders()" hidden>🔔 Turn on reminders</button>
+    <button class="tab" onclick="exportTasks()">⬇ Save a backup</button>
+    <button class="tab" onclick="document.getElementById('importFile').click()">⬆ Restore a backup</button>
+    <input type="file" id="importFile" accept=".json,application/json" onchange="importTasks(this)" hidden>
+    <p id="remindInfo"></p>
+  </div>
 </main>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
-  let tasks = JSON.parse(localStorage.getItem('studydesk_tasks') || '[]');
+  const KEY = 'studydesk_tasks';
+  const HOUR = 60 * 60 * 1000, DAY = 24 * HOUR;
+  const desktop = window.studydeskApp; // only there in the desktop app
+
+  let tasks = load();
   let selectedPriority = 'mid';
   let currentFilter = 'all';
+  let editingId = null;
+  let defaultDate = '';
+  let lastHtml = '';
 
-  const todayStr = new Date().toISOString().split('T')[0];
-  document.getElementById('taskDate').value = todayStr;
-  document.getElementById('taskTime').value = '23:59';
+  const $ = id => document.getElementById(id);
 
-  document.querySelectorAll('.priority-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.priority-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      selectedPriority = btn.dataset.p;
-    });
-  });
+  // --- Saving ---
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch { return []; }
+  }
 
   function save() {
-    localStorage.setItem('studydesk_tasks', JSON.stringify(tasks));
+    localStorage.setItem(KEY, JSON.stringify(tasks));
   }
 
-  function toast(msg) {
-    const t = document.getElementById('toast');
+  // Another tab changed the tasks: show them here too.
+  window.addEventListener('storage', e => { if (e.key === KEY) { tasks = load(); render(); } });
+
+  // --- Dates ---
+  function localDate(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function dueAt(task) {
+    return new Date(`${task.date}T${task.time || '23:59'}`);
+  }
+
+  function isOverdue(task) {
+    return !task.done && dueAt(task) < new Date();
+  }
+
+  function formatTime(t) {
+    const [h, m] = t.split(':').map(Number);
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+  }
+
+  // --- Small messages, with an optional button such as Undo ---
+  let toastTimer;
+  function toast(msg, action, onAction) {
+    const t = $('toast');
     t.textContent = msg;
+    if (action) {
+      const b = document.createElement('button');
+      b.textContent = action;
+      b.onclick = () => { t.classList.remove('show'); onAction(); };
+      t.append(b);
+    }
     t.classList.add('show');
-    setTimeout(() => t.classList.remove('show'), 2200);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), action ? 7000 : 2500);
   }
 
-  function addTask() {
-    const desc    = document.getElementById('taskDesc').value.trim();
-    const subject = document.getElementById('taskSubject').value.trim();
-    const date    = document.getElementById('taskDate').value;
-    const time    = document.getElementById('taskTime').value;
+  // --- The form: adding and editing ---
+  function setPriority(p) {
+    selectedPriority = p;
+    document.querySelectorAll('.priority-btn').forEach(b => b.classList.toggle('active', b.dataset.p === p));
+  }
+  document.querySelectorAll('.priority-btn').forEach(b => b.addEventListener('click', () => setPriority(b.dataset.p)));
+
+  function resetForm() {
+    editingId = null;
+    defaultDate = localDate();
+    $('taskDesc').value = '';
+    $('taskSubject').value = '';
+    $('taskDate').value = defaultDate;
+    $('taskTime').value = '23:59';
+    setPriority('mid');
+    $('formTitle').textContent = 'Add New Task';
+    $('saveBtn').textContent = '＋ Add to Desk';
+    $('cancelBtn').hidden = true;
+  }
+
+  function editTask(id) {
+    const t = tasks.find(t => t.id === id);
+    if (!t) return;
+    editingId = id;
+    $('taskDesc').value = t.desc;
+    $('taskSubject').value = t.subject;
+    $('taskDate').value = t.date;
+    $('taskTime').value = t.time || '';
+    setPriority(t.priority);
+    $('formTitle').textContent = 'Edit Task';
+    $('saveBtn').textContent = '✓ Save Changes';
+    $('cancelBtn').hidden = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    $('taskDesc').focus({ preventScroll: true });
+  }
+
+  function saveTask() {
+    const desc    = $('taskDesc').value.trim();
+    const subject = $('taskSubject').value.trim();
+    const date    = $('taskDate').value;
+    const time    = $('taskTime').value;
 
     if (!desc)    { toast('✏️ Please describe the work!'); return; }
     if (!subject) { toast('📚 Add a subject name!'); return; }
     if (!date)    { toast('📅 Pick a due date!'); return; }
 
-    tasks.unshift({ id: Date.now(), desc, subject, date, time, priority: selectedPriority, done: false });
-    save(); render();
-    toast('✅ Task added to your desk!');
-
-    document.getElementById('taskDesc').value = '';
-    document.getElementById('taskSubject').value = '';
-    document.getElementById('taskDate').value = todayStr;
-    document.getElementById('taskTime').value = '23:59';
-    document.querySelectorAll('.priority-btn').forEach(b => b.classList.remove('active'));
-    document.querySelector('.priority-btn.mid').classList.add('active');
-    selectedPriority = 'mid';
+    const old = tasks.find(t => t.id === editingId);
+    const task = old || { id: Date.now(), done: false };
+    const moved = task.date !== date || task.time !== time;
+    Object.assign(task, { desc, subject, date, time, priority: selectedPriority, updated: Date.now() });
+    if (moved) {
+      // Skip reminders whose moment has already gone, so saving a task never sets one off.
+      const left = dueAt(task) - Date.now();
+      task.reminded = { day: left <= DAY, hour: left <= HOUR };
+    }
+    if (!old) tasks.push(task);
+    save(); resetForm(); render();
+    toast(old ? '✅ Changes saved!' : '✅ Task added to your desk!');
   }
 
+  // --- Task buttons ---
   function toggleDone(id) {
     const t = tasks.find(t => t.id === id);
-    if (t) { t.done = !t.done; save(); render(); }
+    if (t) { t.done = !t.done; t.updated = Date.now(); save(); render(); }
   }
 
   function deleteTask(id) {
+    const gone = tasks.find(t => t.id === id);
+    if (!gone) return;
     tasks = tasks.filter(t => t.id !== id);
+    if (editingId === id) resetForm();
     save(); render();
-    toast('🗑 Task removed');
+    toast('🗑 Task removed', 'Undo', () => {
+      if (!tasks.some(t => t.id === id)) tasks.push(gone);
+      save(); render();
+    });
   }
 
-  function isOverdue(task) {
-    if (task.done) return false;
-    const due = new Date(`${task.date}T${task.time || '23:59'}`);
-    return due < new Date();
-  }
-
+  // --- The list ---
   function setFilter(f, el) {
     currentFilter = f;
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.filter-tabs .tab').forEach(t => t.classList.remove('active'));
     el.classList.add('active');
     render();
   }
 
-  function render() {
-    const list = document.getElementById('taskList');
-    let filtered = tasks;
-    if (currentFilter === 'pending') filtered = tasks.filter(t => !t.done);
-    if (currentFilter === 'done')    filtered = tasks.filter(t => t.done);
-    if (currentFilter === 'high')    filtered = tasks.filter(t => t.priority === 'high' && !t.done);
-    if (currentFilter === 'overdue') filtered = tasks.filter(t => isOverdue(t));
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  }
 
-    document.getElementById('taskCount').textContent = tasks.filter(t => !t.done).length;
+  function groupOf(task) {
+    if (task.done) return 'Done';
+    if (isOverdue(task)) return 'Overdue';
+    if (task.date === localDate()) return 'Today';
+    const week = new Date(); week.setDate(week.getDate() + 7);
+    return task.date <= localDate(week) ? 'Next 7 days' : 'Later';
+  }
 
-    if (filtered.length === 0) {
-      list.innerHTML = `<div class="empty-state"><div class="emoji">${currentFilter === 'done' ? '🎉' : '📭'}</div><p>${currentFilter === 'done' ? 'Nothing done yet — get to it!' : 'No tasks here. Add something above!'}</p></div>`;
-      return;
-    }
-
-    list.innerHTML = filtered.map(task => {
-      const due = new Date(`${task.date}T${task.time || '23:59'}`);
-      const overdue = isOverdue(task);
-      const dueStr = due.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-                   + (task.time ? ` at ${formatTime(task.time)}` : '');
-      return `
+  function card(task) {
+    const overdue = isOverdue(task);
+    const dueStr = dueAt(task).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                 + (task.time ? ` at ${formatTime(task.time)}` : '');
+    const priority = ['low', 'mid', 'high'].includes(task.priority) ? task.priority : 'mid';
+    const id = Number(task.id);
+    return `
         <div class="task-card ${task.done ? 'done' : ''}">
-          <span class="priority-dot dot-${task.priority}"></span>
+          <span class="priority-dot dot-${priority}"></span>
           <div class="task-body">
-            <div class="task-subject">${task.subject}</div>
-            <div class="task-title">${task.desc}</div>
+            <div class="task-subject">${escapeHtml(task.subject)}</div>
+            <div class="task-title">${escapeHtml(task.desc)}</div>
             <div class="task-due ${overdue ? 'due-overdue' : ''}">
-              ${overdue ? '⚠' : '📅'} ${dueStr}${overdue ? ' · OVERDUE' : ''}
+              ${overdue ? '⚠' : '📅'} ${escapeHtml(dueStr)}${overdue ? ' · OVERDUE' : ''}
             </div>
           </div>
           <div class="task-actions">
-            <button class="icon-btn done-btn" onclick="toggleDone(${task.id})">${task.done ? '↩' : '✓'}</button>
-            <button class="icon-btn del-btn" onclick="deleteTask(${task.id})">✕</button>
+            <button class="icon-btn done-btn" title="${task.done ? 'Mark as not done' : 'Mark as done'}" onclick="toggleDone(${id})">${task.done ? '↩' : '✓'}</button>
+            <button class="icon-btn" title="Edit" onclick="editTask(${id})">✎</button>
+            <button class="icon-btn del-btn" title="Delete" onclick="deleteTask(${id})">✕</button>
           </div>
         </div>`;
-    }).join('');
   }
 
-  function formatTime(t) {
-    const [h, m] = t.split(':').map(Number);
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${ampm}`;
+  function render() {
+    const wanted = {
+      all: () => true,
+      pending: t => !t.done,
+      done: t => t.done,
+      high: t => t.priority === 'high' && !t.done,
+      overdue: isOverdue,
+    }[currentFilter];
+    // Nearest deadline first; finished work goes last, newest first.
+    const sorted = tasks.filter(wanted).sort((a, b) => a.done - b.done || (a.done ? dueAt(b) - dueAt(a) : dueAt(a) - dueAt(b)));
+
+    $('taskCount').textContent = tasks.filter(t => !t.done).length;
+
+    let html = '', group = '';
+    for (const task of sorted) {
+      const g = groupOf(task);
+      if (g !== group) { group = g; html += `<div class="group-title ${g === 'Overdue' ? 'overdue' : ''}">${g}</div>`; }
+      html += card(task);
+    }
+    if (!html) html = `<div class="empty-state"><div class="emoji">${currentFilter === 'done' ? '🎉' : '📭'}</div><p>${currentFilter === 'done' ? 'Nothing done yet — get to it!' : 'No tasks here. Add something above!'}</p></div>`;
+    if (html !== lastHtml) { $('taskList').innerHTML = html; lastHtml = html; }
   }
 
-  render();
+  // --- Reminders: a day before and an hour before each deadline ---
+  function notify(title, body) {
+    if (desktop) { desktop.remind(title, body); return true; }
+    if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+    try {
+      const n = new Notification(title, { body, tag: title + body });
+      n.onclick = () => { window.focus(); n.close(); };
+      return true;
+    } catch { return false; } // some phone browsers do not allow this
+  }
+
+  function minutesLeft(ms) {
+    const m = Math.max(1, Math.round(ms / 60000));
+    return m === 60 ? 'in 1 hour' : `in ${m} minute${m === 1 ? '' : 's'}`;
+  }
+
+  function checkReminders() {
+    tasks = load(); // another tab may have changed or already announced something
+    let changed = false;
+    for (const t of tasks) {
+      const left = dueAt(t) - Date.now();
+      if (t.done || !(left > 0) || left > DAY) continue;
+      const done = t.reminded || {};
+      const kind = left <= HOUR ? 'hour' : 'day';
+      if (done[kind]) continue;
+      const day = t.date === localDate() ? 'today' : 'tomorrow';
+      const when = kind === 'hour' ? minutesLeft(left) : `${day} at ${formatTime(t.time || '23:59')}`;
+      if (notify(`${kind === 'hour' ? '⏰' : '📚'} Due ${when}`, `${t.subject}: ${t.desc}`)) {
+        t.reminded = { day: true, hour: kind === 'hour' };
+        changed = true;
+      }
+    }
+    if (changed) save();
+  }
+
+  function showReminderState() {
+    const state = desktop ? 'desktop' : !('Notification' in window) ? 'none' : Notification.permission;
+    $('remindBtn').hidden = state !== 'default';
+    $('remindInfo').textContent = {
+      desktop: 'Reminders arrive a day and an hour before each deadline, even with this window closed. Quit from the tray icon to stop them.',
+      granted: 'Reminders arrive a day and an hour before each deadline while StudyDesk is open in a tab.',
+      default: 'Reminders on the website work only while StudyDesk is open in a tab.',
+      denied: 'Reminders are blocked. Allow notifications for this site in your browser settings to get them.',
+      none: 'This browser cannot show reminders.',
+    }[state];
+  }
+
+  async function enableReminders() {
+    await Notification.requestPermission();
+    showReminderState();
+    checkReminders();
+  }
+
+  // --- Backup ---
+  function exportTasks() {
+    if (!tasks.length) { toast('📭 There are no tasks to back up yet.'); return; }
+    const data = JSON.stringify({ app: 'studydesk', version: 1, tasks }, null, 2);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    a.download = `studydesk-backup-${localDate()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  function cleanTask(t) {
+    if (!t || !Number.isSafeInteger(t.id) || typeof t.desc !== 'string' || typeof t.subject !== 'string') return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t.date) || (t.time && !/^\d{2}:\d{2}$/.test(t.time)) || isNaN(dueAt(t))) return null;
+    return {
+      id: t.id, desc: t.desc, subject: t.subject, date: t.date, time: t.time || '',
+      priority: ['low', 'mid', 'high'].includes(t.priority) ? t.priority : 'mid',
+      done: t.done === true, updated: Number(t.updated) || 0,
+      reminded: { day: t.reminded?.day === true, hour: t.reminded?.hour === true },
+    };
+  }
+
+  // Adds the backup to what is here. If a task is in both, the most recently changed one is kept.
+  async function importTasks(input) {
+    const file = input.files[0];
+    if (!file) return;
+    let found;
+    try { found = JSON.parse(await file.text()).tasks; } catch { /* handled below */ }
+    input.value = '';
+    if (!Array.isArray(found)) { toast('⚠ That is not a StudyDesk backup.'); return; }
+
+    let added = 0, updated = 0, skipped = 0;
+    for (const raw of found) {
+      const t = cleanTask(raw);
+      if (!t) { skipped++; continue; }
+      const i = tasks.findIndex(x => x.id === t.id);
+      if (i < 0) { tasks.push(t); added++; }
+      else if (t.updated > (tasks[i].updated || 0)) { tasks[i] = t; updated++; }
+    }
+    save(); resetForm(); render();
+    toast(`✅ Restored: ${added} added, ${updated} updated${skipped ? `, ${skipped} unreadable` : ''}.`);
+  }
+
+  // --- Start, then keep the list and reminders up to date ---
+  function tick() {
+    checkReminders();
+    render();
+    // If the day changed while the form was untouched, move its date on too.
+    if (editingId === null && $('taskDate').value === defaultDate && defaultDate !== localDate()) {
+      defaultDate = $('taskDate').value = localDate();
+    }
+  }
+
+  resetForm();
+  showReminderState();
+  tick();
+  setInterval(tick, 20000);
 </script>
 </body>
 </html>
