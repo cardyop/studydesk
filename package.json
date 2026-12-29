@@ -1,6 +1,6 @@
 {
   "name": "studydesk",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "College work tracker desktop app",
   "author": "StudyDesk",
   "main": "main.js",
@@ -9,23 +9,22 @@
     "build": "electron-builder build --win"
   },
   "build": {
-  "appId": "com.studydesk.app",
-  "productName": "StudyDesk",
-  "publish": {
-    "provider": "github",
-    "owner": "cardyop",
-    "repo": "studydesk"
+    "appId": "com.studydesk.app",
+    "productName": "StudyDesk",
+    "publish": {
+      "provider": "github",
+      "owner": "cardyop",
+      "repo": "studydesk"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   },
-  "win": {
-    "target": "nsis",
-    "icon": "icon.ico"
-  },
-  "nsis": {
-    "oneClick": false,
-    "allowToChangeInstallationDirectory": true
-  }
-}
-,
   "devDependencies": {
     "electron": "^29.0.0",
     "electron-builder": "^24.0.0"
