@@ -45,18 +45,23 @@ Just open the live demo link above — no installation needed.
    ```
 3. Open `index.html` in your browser
 
+To change the interface, edit the files in `src`, then run `npm install` once and `npm run ui` to rebuild `app.js` and `app.css`. `npm start` rebuilds them and opens the desktop app.
+
 ## Usage
 
-1. Enter the task in the "What's the work?" field
-2. Fill in the subject/course, due date, due time, and priority
-3. Click "＋ Add to Desk" to save the task
-4. Use the filter tabs (All, Pending, Done, High, Overdue) to view your tasks
+1. Click "New task", or press N
+2. Describe the work, then fill in the subject, due date, due time and priority
+3. Click "Add task" to save it
+4. Use the tabs (All, Pending, Today, Overdue, Completed), subjects, priority and search to find tasks. Press / to jump to search
+5. Click a task to see its steps and notes, edit it or delete it
+6. Theme, reminders, subject colours and backups are in Settings
 
 ## Tech Stack
 
-- HTML
-- CSS
-- JavaScript
+- React
+- Tailwind CSS
+- Lucide icons
+- Electron, for the desktop app
 
 ## Contributing
 

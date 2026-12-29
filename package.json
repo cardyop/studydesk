@@ -1,12 +1,13 @@
 {
   "name": "studydesk",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "College work tracker desktop app",
   "author": "StudyDesk",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "build": "electron-builder build --win"
+    "start": "npm run ui && electron .",
+    "ui": "esbuild src/app.jsx --bundle --minify --jsx=automatic --target=es2022 --legal-comments=eof --define:process.env.NODE_ENV=\\\"production\\\" --outfile=app.js && tailwindcss -i src/app.css -o app.css --minify",
+    "build": "npm run ui && electron-builder build --win"
   },
   "build": {
     "appId": "com.studydesk.app",
@@ -23,10 +24,26 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "app.js",
+      "app.css",
+      "fonts",
+      "icon.png"
+    ]
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@tailwindcss/cli": "^4.3.5",
     "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5"
   }
 }

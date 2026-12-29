@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, shell } = require('electron')
+const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, nativeTheme, shell } = require('electron')
 const path = require('path')
 
 let win = null
@@ -8,8 +8,10 @@ const shown = new Set() // keeps notifications alive so clicking them still work
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 900,
-    height: 700,
+    width: 1200,
+    height: 780,
+    minWidth: 360,
+    minHeight: 480,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -18,7 +20,7 @@ function createWindow() {
     },
     title: 'StudyDesk',
     icon: path.join(__dirname, 'icon.png'),
-    backgroundColor: '#f5f0e8',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e0f11' : '#fafafa',
   })
   win.loadFile(path.join(__dirname, 'index.html'))
 
